@@ -1,0 +1,30 @@
+<!--thymeleaf page with form with one input and scrap button that post to /scrap -->
+
+<!DOCTYPE html>
+<html
+        xmlns="http://www.w3.org/1999/xhtml"
+        xmlns:th="http://www.thymeleaf.org"
+>
+<head>
+    <title>Scraper</title>
+</head>
+<body>
+    <form action="/scraper" method="post">
+        <input type="text" name="url" placeholder="Enter URL to scrap">
+        <button type="submit">Scrap</button>
+    </form>
+
+    <table th:if="${not #lists.isEmpty(jsList)}">
+        <tr>
+            <th>JS Name</th>
+            <th>Version</th>
+            <th>URL</th>
+        </tr>
+        <tr th:each="js : ${jsList}">
+            <td th:text="${js.name}"></td>
+            <td th:text="${js.version}"></td>
+            <td th:text="${js.url}"></td>
+        </tr>
+    </table>
+</body>
+</html>
