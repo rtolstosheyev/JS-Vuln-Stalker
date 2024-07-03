@@ -16,13 +16,15 @@
 
     <table th:if="${not #lists.isEmpty(jsList)}">
         <tr>
-            <th>JS Name</th>
+            <th>Java Script Library</th>
             <th>Version</th>
+            <th>Common Platform Enumeration</th>
             <th>URL</th>
         </tr>
         <tr th:each="js : ${jsList}">
             <td th:text="${js.name}"></td>
             <td th:text="${js.version}"></td>
+            <td th:text="${js.cves}"></td>
             <td th:text="${js.url}"></td>
         </tr>
     </table>

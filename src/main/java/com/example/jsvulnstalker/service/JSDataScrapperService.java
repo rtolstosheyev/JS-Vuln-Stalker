@@ -60,12 +60,15 @@ public class JSDataScrapperService {
             return retireJsAlerts.stream()
                     .map(alert -> {
                         String jsUrl = alert.getUrl();
-                        String jsName = JSNameExtractor.extractName(jsUrl);
+                        String jsName = JSNameExtractor.extractName(alert.getDescription());
                         String jsVersion = JSVersionExtractor.extractVersion(alert.getEvidence());
+                        List<String> cves = Arrays.asList(alert.getOther().split(","));
+
                         return JSDataResponseDto.builder()
                                 .url(jsUrl)
                                 .name(jsName)
                                 .version(jsVersion)
+                                .cves(cves)
                                 .build();
                     })
                     .collect(Collectors.toList());

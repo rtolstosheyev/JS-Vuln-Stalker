@@ -16,8 +16,7 @@ public class JSNameExtractorImpl implements JSNameExtractor {
      */
     @Override
     public String extractName(String content) {
-        String[] parts = content.split("/");
-        String[] parts2 = parts[parts.length - 1].split("[?=&]");
-        return parts2[0];
+        String name = content.split("The identified library")[1].split(",")[0];
+        return name;
     }
 }
