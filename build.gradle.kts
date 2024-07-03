@@ -25,11 +25,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
-    implementation("org.seleniumhq.selenium:selenium-java:4.19.1")
-    implementation("org.seleniumhq.selenium:selenium-firefox-driver:4.19.1")
-//    webdrivermanager
-    implementation("io.github.bonigarcia:webdrivermanager:5.9.1")
+    implementation("org.zaproxy:zap-clientapi:1.14.0")
 
+
+    implementation("org.jsoup:jsoup:1.17.2")
 
 
     compileOnly("org.projectlombok:lombok:1.18.34")
