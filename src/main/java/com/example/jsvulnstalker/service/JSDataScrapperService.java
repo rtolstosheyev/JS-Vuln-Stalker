@@ -33,9 +33,9 @@ public class JSDataScrapperService {
             zapClient.accessUrl(startUrl);
 
             // Spider the site
-            zapClient.spider.scan(startUrl, "1", null, null, null);
+            zapClient.spider.scan(startUrl, null, null, null, null);
             while (true) {
-                Thread.sleep(1000);
+                Thread.sleep(2000);
                 int progress = Integer.parseInt(String.valueOf(zapClient.spider.status(null)));
                 if (progress >= 100) {
                     break;
