@@ -48,3 +48,11 @@ Keep claude.jsonl and claude-*.json private. Record the CLI version and
 resolved model IDs from modelUsage. Report this as a separate post hoc
 CLI comparison. Timing includes process startup and network latency.
 Token summaries omit cache reads and writes. The CLI controls sampling.
+
+Both supplementary model flags also replay the OnEmpty policy. Keep every
+nonempty static inventory, including name-only findings. Otherwise use the
+corresponding hybrid. The estimated model time sums recorded durations once
+per selected excerpt and excludes static analysis. This is a counterfactual
+replay, not a separately timed run. Family bootstrap contrasts compare each
+secondary hybrid with signatures, signatures plus metadata and the Apple
+hybrid, and compare the gated policy with the full secondary hybrid.

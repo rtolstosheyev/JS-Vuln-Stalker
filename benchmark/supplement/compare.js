@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {root,ids,hash,read,lines,excerpt,fingerprint} from '../study.js'
 import {evidence} from '../evidence.js'
-import {variants,metadata} from './methods.js'
+import {variants,metadata,onEmpty} from './methods.js'
 import {score,contrast} from './stats.js'
 
 const dir=root+'/supplement'
@@ -35,6 +35,7 @@ const data=predictions.map((p,i)=>{
     assert.equal(other.protocol,protocol)
     for(const [name,method] of [[label,'AI'],[label+'Hybrid','Hybrid']])
       outputs[name]=evidence({...other,staticResults:p.staticResults},method,source).findings
+    outputs[label+'OnEmpty']=onEmpty(outputs.Static,outputs[label+'Hybrid'])
   }
   const start=performance.now()
   metadata(source)
@@ -73,9 +74,17 @@ for(const method of ['Hybrid','OnEmpty','OnNoExact','Cascade']){
   }
   costs[method]={files,calls:selected.size,estimatedSeconds:(ms+[...selected.values()].reduce((a,b)=>a+b,0))/1000}
 }
+if(second){
+  const keys=new Set(predictions.filter((_,i)=>!data[i].outputs.Static.length).map(p=>p.key))
+  costs[label+'OnEmpty']={
+    calls:keys.size,files:costs.OnEmpty.files,
+    estimatedModelSeconds:[...keys].reduce((sum,key)=>sum+responses.get(key).ms,0)/1000
+  }
+}
 const comparisons=[['Hybrid','Static'],['Hybrid','StaticRegex'],['Apple','RegexExcerpt'],
   ['Hybrid','Union'],['OnEmpty','Hybrid'],['StaticRegex','Static']]
-if(second) comparisons.push([label,'Apple'],[label+'Hybrid','Static'])
+if(second) comparisons.push([label,'Apple'],[label+'Hybrid','Static'],
+  [label+'Hybrid','StaticRegex'],[label+'Hybrid','Hybrid'],[label+'OnEmpty',label+'Hybrid'])
 const contrasts=comparisons.map(pair=>contrast(data,...pair))
 const singles=contrast(data.filter(x=>x.components.length===1),'Hybrid','Static')
 const secondary=second?{calls:responses.size,errors:[...responses.values()].filter(r=>r.error).length,

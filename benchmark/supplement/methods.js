@@ -14,6 +14,10 @@ export function combine(base,extra){
   return [...base,...extra.filter(x=>!seen.has(x.name))]
 }
 
+export function onEmpty(base,hybrid){
+  return base.length?base:hybrid
+}
+
 export function variants(p,source,input){
   const row={...p.model,staticResults:p.staticResults}
   const get=m=>evidence(row,m,source).findings
@@ -36,7 +40,7 @@ export function variants(p,source,input){
   return {
     Static:base,Apple:model,Hybrid:hybrid,RegexExcerpt:metadata(input),RegexFull:full,
     StaticRegex:staticPlus,UnionAll:all,Union:union,NameCheck:nameOnly,VersionCheck:versionOnly,
-    OnEmpty:base.length?base:hybrid,OnNoExact:base.some(x=>x.version)?base:hybrid,
+    OnEmpty:onEmpty(base,hybrid),OnNoExact:base.some(x=>x.version)?base:hybrid,
     Cascade:staticPlus.length?staticPlus:hybrid
   }
 }
