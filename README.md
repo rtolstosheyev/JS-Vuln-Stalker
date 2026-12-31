@@ -74,3 +74,10 @@ and SBOMs and reads saved scanner reports without model calls or Grype.
 Use npm test after generation for the Node tests. Earlier formats are
 available at the pre-unification source revision in Git history. Do not
 combine their metrics with the current study.
+
+## Exploratory publication checks
+
+See [secondary analyses](benchmark/supplement/README.md) for the metadata
+comparator, hybrid ablations, paired exact-F1 interval, conditional execution
+and optional second on-device model. These analyses reuse the original split
+and do not modify the primary experiment.
