@@ -4,53 +4,44 @@ import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import Ajv from 'ajv'
 
-const read=p=>fs.readFileSync(p,'utf8')
-const lines=p=>read(p).trim().split('\n').map(JSON.parse)
+import {config,ids,root,read,lines,hash,excerpt,fingerprint} from './study.js'
+import {evidence} from './evidence.js'
+
 const save=(p,v)=>fs.writeFileSync(p,JSON.stringify(v,null,2))
 const stage=process.argv[2]
-assert(['pilot','test'].includes(stage))
-const dir='out/'+stage
-const truth=new Map(lines('out/manifest.jsonl').map(m=>[m.artifact_id,m]))
+assert(['pilot','dev','test'].includes(stage))
+const dir=root+'/'+stage
+const truth=new Map(lines(root+'/manifest.jsonl').map(m=>[m.artifact_id,m]))
 const predictions=lines(dir+'/predictions.jsonl')
-assert.equal(new Set(predictions.map(p=>p.artifact_id)).size,stage==='test'?162:24)
+assert.deepEqual(predictions.map(p=>p.artifact_id),ids(stage))
 const unique=a=>[...new Set(a)]
-const aliases=new Map([['moment.js','moment'],['jquery.js','jquery'],['reactjs','react'],['vue.js','vue'],['bootstrap.js','bootstrap'],['chartjs','chart.js'],['d3.js','d3'],['handlebars.js','handlebars']])
-const canonical=s=>aliases.get(s.toLowerCase())??s.toLowerCase()
-const npm=new Set('jquery lodash axios moment bootstrap dompurify vue react dayjs chart.js d3 handlebars underscore angular backbone core-js react-dom preact redux express'.split(' '))
-function normalize(name,v,method){
-  name=canonical(name.trim())
-  const version=/^v?\d+\.\d+\.\d+$/.test(v)?v.replace(/^v/,''):null
-  return {name,version,method,nameConfidence:method==='B0'?'signature':'candidate',
-    versionConfidence:version?(method==='B0'?'signature':'candidate'):'unknown'}
-}
-function identify(p,s){
-  const B0=p.staticResults.map(x=>normalize(x.npmname||x.component,x.version,'B0'))
-  const B1=p.packages.map(x=>normalize(x.name,x.version,'B1')).filter(x=>x.name&&x.name!=='unknown')
-  const B2=B0.map(x=>({...x}))
-  const lower=s.toLowerCase()
-  for(const x of B1){
-    if(!npm.has(x.name)) continue
-    const pos=lower.indexOf(x.name)
-    if(pos<0) continue
-    const confirmed=x.version && lower.slice(Math.max(0,pos-80),pos+x.name.length+80)
-      .split(/[^0-9.]+/).includes(x.version)
-    const previous=B2.find(y=>y.name===x.name)
-    if(previous?.version) continue
-    const found={...x,method:'B2',nameConfidence:'literal',version:confirmed?x.version:null,
-      versionConfidence:confirmed?'nearby literal':'unknown'}
-    if(previous) Object.assign(previous,found)
-    else B2.push(found)
-  }
-  return {B0,B1,B2}
-}
+const protocol=fingerprint()
+const cache=new Map()
+const methods=['B0','B1','B2']
+const npm=new Set('jquery lodash axios moment bootstrap dompurify vue react dayjs chart.js d3 handlebars underscore angular backbone core-js react-dom preact redux express luxon marked numeral mustache knockout jszip leaflet ace-builds'.split(' '))
 const rows=predictions.map(p=>{
   const m=truth.get(p.artifact_id)
   assert.equal(m.split,stage==='test'?'test':'dev')
-  const bytes=fs.readFileSync('out/site/'+p.artifact_id+'.js')
-  assert.equal(createHash('sha256').update(bytes).digest('hex'),m.sha256)
+  const source=read(root+'/site/'+p.artifact_id+'.js')
+  assert.equal(hash(source),m.sha256)
   assert.equal(p.sha256,m.sha256)
-  return {...m,Oracle:m.components,...identify(p,bytes.toString())}
+  assert.equal(p.protocol,protocol)
+  assert.equal(p.key,hash(excerpt(source)))
+  assert.equal(p.cached,cache.has(p.key))
+  if(p.cached) assert.deepEqual(p.model,cache.get(p.key))
+  cache.set(p.key,p.model)
+  const results=['Static','AI','Hybrid'].map(method=>evidence({...p.model,staticResults:p.staticResults},method,source))
+  const row={...m,Oracle:m.components,inputHash:p.key,decisions:{}}
+  methods.forEach((id,i)=>{
+    const {findings,...decision}=results[i]
+    row[id]=findings
+    row.decisions[id]=decision
+  })
+  return row
 })
+const label=r=>JSON.stringify(r.components.map(c=>c.purl).sort())
+for(const row of rows)
+  row.ambiguousInput=rows.some(r=>r.inputHash===row.inputHash&&label(r)!==label(row))
 save(dir+'/inventory.json',rows)
 const ratio=(a,b)=>b?a/b:null
 function score(expected,actual){
@@ -59,7 +50,6 @@ function score(expected,actual){
   return [tp,a.size-tp,e.size-tp,ratio(tp,a.size),ratio(tp,e.size),ratio(2*tp,a.size+e.size)]
 }
 const metrics=[['method','group','level','tp','fp','fn','precision','recall','f1']]
-const methods=['B0','B1','B2']
 const summary={}
 const names=(rs,id)=>rs.flatMap(r=>r[id].map(x=>r.artifact_id+':'+x.name))
 const exact=(rs,id)=>rs.filter(r=>!r.ambiguous).flatMap(r=>r[id].filter(x=>x.version).map(x=>r.artifact_id+':'+x.name+'@'+x.version))
@@ -76,6 +66,10 @@ for(const id of methods){
   const positives=rows.filter(r=>r.components.length)
   const ambiguous=rows.filter(r=>r.ambiguous)
   summary[id]={
+    errors:rows.filter(r=>r.decisions[id].error).length,
+    unknown:rows.filter(r=>r.decisions[id].empty==='UNKNOWN').length,
+    conflicting:rows.flatMap(r=>r[id]).filter(x=>x.status==='AMBIGUOUS').length,
+    ambiguousInputs:rows.filter(r=>r.ambiguousInput).length,
     negativeFPFiles:groups.F.filter(r=>r[id].length).length,
     coverage:ratio(positives.filter(r=>r[id].length).length,positives.length),
     missingNameFiles:positives.filter(r=>!r[id].length).length,
@@ -94,7 +88,7 @@ const purls={},matches={}
 const db=process.env.HOME+'/Library/Caches/grype/db/6/import.json'
 const replay=process.argv.includes('--replay')
 const snapshot=read(replay?dir+'/snapshot.json':db)
-assert.equal(JSON.parse(snapshot).digest,'xxh64:0e39d8bf577e6e86','Unexpected Grype snapshot')
+assert.equal(JSON.parse(snapshot).digest,config.snapshot,'Unexpected Grype snapshot')
 save(dir+'/snapshot.json',JSON.parse(snapshot))
 for(const id of ['Oracle',...methods]){
   const index=new Map()
@@ -114,7 +108,7 @@ for(const id of ['Oracle',...methods]){
   const report=replay?JSON.parse(read(dir+'/grype/'+id+'.json')):JSON.parse(execFileSync('grype',['sbom:'+path,'-o','json','-q'],{
     maxBuffer:64000000,env:{...process.env,GRYPE_DB_AUTO_UPDATE:'false',GRYPE_DB_VALIDATE_AGE:'false',GRYPE_CHECK_FOR_APP_UPDATE:'false'}}))
   if(!replay) assert.equal(read(db),snapshot)
-  assert.equal(report.descriptor.version,'0.122.1')
+  assert.equal(report.descriptor.version,config.grype)
   save(dir+'/grype/'+id+'.json',report)
   matches[id]=unique(report.matches.map(m=>{
     const alias=m.relatedVulnerabilities?.filter(v=>v.id.startsWith('CVE-'))??[]
@@ -127,9 +121,9 @@ for(const id of ['Oracle',...methods]){
   save(dir+'/grype/'+id+'-diff.json',{missed:matches.Oracle.filter(k=>!matches[id].includes(k)),extra:matches[id].filter(k=>!matches.Oracle.includes(k))})
 }
 const calls=predictions.filter(x=>!x.cached)
-summary.run={files:rows.length,calls:calls.length,errors:calls.filter(x=>x.error).length,costEUR:0,tokens:null}
+summary.run={files:rows.length,calls:calls.length,protocol,errors:calls.filter(x=>x.model.error).length,costEUR:0,tokens:null}
 for(const key of ['staticMs','llmMs']){
-  const values=calls.map(c=>c[key]).sort((a,b)=>a-b)
+  const values=(key==='staticMs'?predictions.map(c=>c.staticMs):calls.map(c=>c.model.ms)).sort((a,b)=>a-b)
   summary.run[key]=[.5,.95].map(q=>values[Math.ceil(q*values.length)-1])
 }
 save(dir+'/summary.json',summary)

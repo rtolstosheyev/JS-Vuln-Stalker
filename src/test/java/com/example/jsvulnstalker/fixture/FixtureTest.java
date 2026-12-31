@@ -43,7 +43,7 @@ class FixtureTest {
 
     @Test
     void generatedPagesMatchEveryManifestHash() throws Exception {
-        var path = Path.of("benchmark/out/manifest.jsonl");
+        var path = Path.of("benchmark/out/study/manifest.jsonl");
         assumeTrue(Files.exists(path), "Generate benchmark first");
         var mapper = new ObjectMapper();
         var expected = new HashMap<String, String>();
@@ -52,11 +52,11 @@ class FixtureTest {
             expected.put(row.path("split").asString() + "/" + row.path("artifact_id").asString()
                     + ".js", row.path("sha256").asString());
         }
-        assertEquals(240, expected.size());
-        var catalog = new FixtureCatalog(Path.of("benchmark/out/site"));
+        assertEquals(438, expected.size());
+        var catalog = new FixtureCatalog(Path.of("benchmark/out/study/site"));
         for (var page : new String[]{"dev", "test"}) {
             var assets = catalog.inventory(FixtureCatalog.Split.valueOf(page.toUpperCase(java.util.Locale.ROOT)));
-            assertEquals(page.equals("dev") ? 78 : 162, assets.size());
+            assertEquals(page.equals("dev") ? 276 : 162, assets.size());
             for (var asset : assets) {
                 assertTrue(asset.bytes() > 0);
                 assertEquals(expected.remove(page + "/" + asset.filename()), asset.sha256());

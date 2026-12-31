@@ -1,0 +1,15 @@
+{
+  "datasets": [
+    {"split":"dev", "families":4, "bundles":6, "controls":8, "prefix":"dev"},
+    {"split":"dev", "families":8, "bundles":14, "controls":20, "prefix":"test"},
+    {"split":"dev", "families":4, "bundles":0, "controls":4, "prefix":"custom"},
+    {"split":"test", "families":8, "bundles":14, "controls":20, "prefix":"independent"}
+  ],
+  "files":{"dev":276,"test":162},
+  "pilot":[0,1,2,3,16,17,18,19,32,33,34,35,48,49,50,51,64,65,66,67,70,71,72,73],
+  "repeat":[0,2,17,19,32,34,49,51,64,66,81,83,96,98,113,115,128,129,130,131,142,143,144,145],
+  "context":1800,
+  "timeout":45000,
+  "grype":"0.122.1",
+  "snapshot":"xxh64:0e39d8bf577e6e86"
+}

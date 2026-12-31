@@ -38,74 +38,39 @@ manifest check runs when the generated corpus is present. The MVC tests use
 temporary files and also run on a fresh checkout. Keep historical npm aliases
 and the benchmark lockfile fixed when upgrading application dependencies.
 
-## Reproduce the corpus
+## One benchmark, two partitions
 
-Use Node 26.13.1 and the committed npm lock. The 48 historical releases are
-data dependencies. Their source paths and exact versions are in releases.txt.
-Scripts verify package metadata before use. Distribution licenses remain with
-the respective npm packages. Output and downloaded inputs are ignored by Git.
+The [protocol](benchmark/protocol.md) specifies one implementation for the
+development and independent test sets. The historical samples now belong to
+development. Configuration lives in benchmark/protocol.json. Outputs stay in
+benchmark/out/study/ and are excluded from Git. Never publish run data, logs
+or manuscripts with source code.
 
-    mkdir -p build
-    cd benchmark
+Run from benchmark/ with Node 26. The lockfile contains historical releases
+as input data. Disable lifecycle scripts. Generation needs no model access.
+
     npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
     sh fetch.sh
-    node generate.js
+    npm run bench -- generate
 
-The first four release rows belong to dev. A is the original, B applies Terser
-with comments retained, C removes comments and masks the literal version,
-D applies B to C, E uses Rollup with tree shaking disabled, F contains synthetic
-controls. Rollup may rewrite top-level this. These are identification fixtures,
-with no guarantee of runtime equivalence. Manifest and split files live under out/.
-From the project root run ./gradlew test with JDK 27 after generation to check
-both pages against all 240 hashes. Use ./gradlew bootRun for the form.
+From the repository root, run ./gradlew build to verify every generated page
+and hash. The default Spring page shows dev or test. For inference use macOS
+with Swift 6.4 and Apple Foundation Models enabled. Use Grype 0.122.1 and the
+pinned database in its default macOS cache. A mismatched digest stops scoring.
+The snapshot is fixed for research and may be stale. From benchmark/ run
 
-## Replay archived results
+    npm run bench -- pilot
+    npm run bench -- test
 
-From benchmark/ after generation with the archived out/ directory present,
-run the following without model access or Grype. Replay checks stored SBOMs
-against the reconstructed inventories and uses the archived scanner JSON.
+Review the pilot before the test. The test command runs the complete test
+partition followed by three repeats and reporting. The optional dev command
+scores the entire development partition. Completed model calls are reused
+when rerunning a stage. Move out/study/ to private storage before starting
+a distinct experiment. Never mix logs across protocols.
 
-    node evaluate.js pilot --replay
-    node evaluate.js test --replay
-    node report.js
-
-## New local experiment
-
-Use a separate working copy. These commands overwrite prior outputs. The run
-used macOS 27.3 build 26C62, Swift 6.4.4 and Apple Foundation Models on device.
-The OS can update weights. No model version identifier or token usage was exposed.
-Install Grype 0.122.1 and use the exact database identified by snapshot.json
-in the macOS default cache. An updated database will fail the digest check.
-Age checks and updates are disabled only for this historical comparison.
-
-    swiftc -parse-as-library Model.swift -o ../build/model
-    node infer.js pilot
-    node evaluate.js pilot
-
-Review errors before proceeding. The historical pilot required a packages
-object. The current parser also accepts bare arrays as used for test.
-
-    node infer.js test
-    node evaluate.js test
-    for stage in repeat1 repeat2 repeat3; do node infer.js "$stage"; done
-    node report.js
-
-Manifest labels are joined after inference. Test data use 162 files, including
-20 negative controls. Errors map to empty lists. Summary latencies are in ms
-(p50 and p95 on uncached files). B2 shares B1 calls. Inventory JSON keeps
-candidate and signature provenance. B1 SBOMs are hypotheses for scoring only.
-PURLs require a recognized npm name and numeric triple. AJV checks CycloneDX
-1.6 structure without optional format assertions. Grype results describe
-agreement with one snapshot. They do not establish exploitability.
-
-Metrics use set micro averages with NA for zero denominators. Library slices
-include all components of bundles containing the selected library. Ambiguous
-files are excluded only from exact file scoring. Stability compares sorted
-lowercase names and raw versions including empty outputs. Bootstrap resamples
-eight single-library clusters with replacement. This is exploratory analysis.
-
-## Benchmark datasets
-
-The scripts directly under `benchmark/` implement the original V1 study.
-The [V2 protocol](benchmark/v2/README.md) uses the V1 pilot and an independent
-holdout. Keep study outputs and manuscript files outside version control.
+For replay, restore private study outputs under out/study/, regenerate the
+same fixtures and run npm run bench -- replay. This checks stored predictions
+and SBOMs and reads saved scanner reports without model calls or Grype.
+Use npm test after generation for the Node tests. Earlier formats are
+available at the pre-unification source revision in Git history. Do not
+combine their metrics with the current study.

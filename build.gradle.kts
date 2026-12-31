@@ -33,5 +33,5 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    inputs.files(fileTree("benchmark/out") { include("site/**", "manifest.jsonl") }).withPropertyName("fixtureOutput")
+    inputs.files(fileTree("benchmark/out/study") { include("site/**", "manifest.jsonl") }).withPropertyName("fixtureOutput")
 }

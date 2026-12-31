@@ -1,19 +1,27 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-const dir='out/test/'
+import {root,ids,fingerprint} from './study.js'
+const dir=root+'/test/'
 const read=p=>fs.readFileSync(p,'utf8').trim()
-const load=stage=>read('out/'+stage+'/predictions.jsonl').split('\n').map(JSON.parse)
+const load=stage=>read(root+'/'+stage+'/predictions.jsonl').split('\n').map(JSON.parse)
 const test=load('test')
-const key=p=>JSON.stringify(p.packages.map(x=>[x.name.toLowerCase(),x.version]).sort())
+const key=p=>p.model.error?null:JSON.stringify(p.model.packages.map(x=>[x.name.toLowerCase(),x.version]).sort())
 const repeats=[1,2,3].map(i=>load('repeat'+i))
 const sample=repeats[0].map(p=>p.artifact_id)
-assert.equal(new Set(sample).size,24)
-let changed=0, anyChange=0
+const protocol=fingerprint()
+for(const [i,run] of [test,...repeats].entries()){
+  assert.deepEqual(run.map(p=>p.artifact_id),ids(i?'repeat'+i:'test'))
+  assert(run.every(p=>p.protocol===protocol))
+}
+assert.deepEqual(sample,ids('repeat1'))
+let changed=0, anyChange=0, comparable=0
 for(const id of sample){
   const first=test.find(p=>p.artifact_id===id)
   const diffs=repeats.filter(run=>{
     const row=run.find(p=>p.artifact_id===id)
     assert.equal(first.sha256,row.sha256)
+    if(key(first)===null||key(row)===null) return false
+    comparable++
     return key(first)!==key(row)
   })
   changed+=diffs.length
@@ -31,7 +39,7 @@ function delta(sample){
   return b-a
 }
 const draws=Array.from({length:10000},()=>delta(clusters.map(()=>clusters[Math.floor(((seed=seed*16807%2147483647)/2147483647)*clusters.length)]))).sort((a,b)=>a-b)
-const stats={changed,anyChange,repeatErrors:repeats.flat().filter(p=>p.error&&!p.cached).length,
+const stats={changed,anyChange,comparable,repeatErrors:repeats.flat().filter(p=>p.model.error&&!p.cached).length,
   repeatCalls:repeats.flat().filter(p=>!p.cached).length,singleLibraryDelta:delta(clusters),interval:[draws[249],draws[9749]]}
 console.log(stats)
 fs.writeFileSync(dir+'stability.json',JSON.stringify(stats,null,2))

@@ -1,41 +1,64 @@
 import fs from 'node:fs'
 import {spawnSync} from 'node:child_process'
-import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
 import retire from 'retire'
-const read=p=>fs.readFileSync(p,'utf8')
-const hash=(s,alg='sha256')=>createHash(alg).update(s).digest('hex')
-const repo=JSON.parse(retire.replaceVersion(read('cache/signatures.json')))
-const promptHash=hash(read('prompts/inventory.txt'))
+import Ajv from 'ajv'
+
+import {config,root,ids,hash,read,excerpt,fingerprint} from './study.js'
 const stage=process.argv[2]
-if(!['pilot','test','repeat1','repeat2','repeat3'].includes(stage)) throw Error('stage')
-const sample=stage==='pilot'?[0,1,2,3,16,17,18,19,32,33,34,35,48,49,50,51,64,65,66,67,70,71,72,73]:
-  stage==='test'?Array.from({length:162},(_,i)=>78+i):
-  [...Array.from({length:8},(_,i)=>[78+16*i+i%4,78+16*i+(i+2)%4]).flat(),206,207,208,209,220,221,222,223]
-const cache=new Map()
-const dir='out/'+stage
+const inputs=ids(stage)
+const repo = read('cache/signatures.json')
+assert.equal(hash(repo),read('checksums.txt').split('\n').find(l=>l.endsWith('cache/signatures.json')).split(' ')[0])
+const signatures = JSON.parse(retire.replaceVersion(repo))
+const fields = ['name','version','evidence','uncertainty']
+const validate = new Ajv().compile({
+  type:'object',required:['packages'],additionalProperties:false,
+  properties:{packages:{type:'array', maxItems:4, items:{
+    type:'object',required:fields,additionalProperties:false,
+    properties:Object.fromEntries(fields.map(f=>[f,{type:'string'}]))
+  }}}
+})
+const dir=root+'/'+stage
 fs.mkdirSync(dir,{recursive:true})
+const cache=new Map()
+const protocol=fingerprint()
 const file=dir+'/predictions.jsonl'
-fs.writeFileSync(file,'')
-for(const n of sample){
-  const artifact_id='a'+String(n).padStart(3,'0')
-  const s=read('out/site/'+artifact_id+'.js'), sha256=hash(s)
-  const cached=cache.has(sha256)
+const binary='../build/study-model'
+assert(fs.existsSync(binary),'Compile Model.swift before starting')
+const saved=fs.existsSync(file)?read(file).trim():''
+const prior=saved?saved.split('\n').map(JSON.parse):[]
+assert(prior.length<=inputs.length)
+for(const [i,artifact_id] of inputs.entries()){
+  const s=read(root+'/site/'+artifact_id+'.js')
+  const sha256=hash(s)
+  const input=excerpt(s)
+  const key=hash(input)
+  const cached=cache.has(key)
+  if(i<prior.length){
+    const row=prior[i]
+    assert.deepEqual([row.protocol,row.artifact_id,row.sha256,row.key,row.cached],
+      [protocol,artifact_id,sha256,key,cached],'Changed protocol or input. Archive this run before restarting.')
+    cache.set(key,row.model)
+    continue
+  }
+  const startStatic=performance.now()
+  const staticResults=retire.scanFileContent(s,signatures,{sha1:x=>hash(x,'sha1')})
+    .map(({npmname,component,version,detection})=>({name:npmname||component,version,detection}))
+  const staticMs=performance.now()-startStatic
   if(!cached){
-    const t=performance.now()
-    const staticResults=retire.scanFileContent(s,repo,{sha1:x=>hash(x,'sha1')})
-      .map(({npmname,component,version,detection,basePurl})=>({npmname,component,version,detection,basePurl}))
     const start=performance.now()
-    const input=s.length<=1800?s:[0,Math.floor(s.length/2)-300,s.length-600].map(i=>s.slice(i,i+600)).join('\n...\n')
-    const r=spawnSync('../build/model',[],{input,encoding:'utf8',timeout:45000})
-    const row={staticResults,staticMs:start-t,llmMs:performance.now()-start,raw:r.stdout,promptHash,date:new Date(),model:'Apple SystemLanguageModel.default',costEUR:0}
+    const r=spawnSync(binary,[],{input,encoding:'utf8',timeout:config.timeout})
+    if(r.error?.code==='ENOENT') throw r.error
+    const result={ms:performance.now()-start,raw:r.stdout,date:new Date()}
     try{
       if(r.status!==0) throw Error(r.stderr||r.error)
-      const parsed=JSON.parse(r.stdout.trim().replace(/^\x60{3}(?:json)?|\x60{3}$/g,''))
-      const packages=Array.isArray(parsed)?parsed:parsed.packages
-      if(!Array.isArray(packages)||!packages.every(p=>p&&['name','version','evidence','uncertainty'].every(k=>typeof p[k]==='string'))) throw Error('schema')
-      row.packages=packages
-    }catch(e){row.error=String(e);row.packages=[]}
-    cache.set(sha256,row)
+      const parsed=JSON.parse(r.stdout)
+      if(!validate(parsed)) throw Error('schema')
+      result.packages=parsed.packages
+    }catch(e){result.error=String(e)}
+    cache.set(key,result)
   }
-  fs.appendFileSync(file,JSON.stringify({artifact_id,sha256,cached,...cache.get(sha256)})+'\n')
+  const row={artifact_id,sha256,key,cached,protocol,staticResults,staticMs,model:cache.get(key)}
+  fs.appendFileSync(file,JSON.stringify(row)+'\n')
 }
+console.log(stage,inputs.length,'files',cache.size,'unique model calls')
