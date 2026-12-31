@@ -30,3 +30,21 @@ For replay with private logs only the last command is needed. The regex and
 Apple comparisons also run without Qwen. Compare exact scores and interval
 bounds across replays. The cost estimate for Cascade includes a new local
 regex timing so can vary. Do not commit generated outputs or manuscripts.
+
+## Optional Claude Code comparison
+
+From benchmark/, run `node supplement/claude.js` for an offline input check.
+After signing in with `claude auth login`, set STUDY_CLAUDE_MODEL to a pinned
+model ID in the environment (default alias sonnet). Only run the following
+with permission to send public fixture excerpts to Anthropic and use quota.
+
+    node supplement/claude.js --run
+    node supplement/compare.js --claude
+
+Each unique excerpt goes to a fresh CLI process with the inventory prompt,
+structured output, no built-in tools and no configured external MCP servers.
+A failed call stops the run. Resume with the same model and command.
+Keep claude.jsonl and claude-*.json private. Record the CLI version and
+resolved model IDs from modelUsage. Report this as a separate post hoc
+CLI comparison. Timing includes process startup and network latency.
+Token summaries omit cache reads and writes. The CLI controls sampling.

@@ -7,13 +7,17 @@ import {score,contrast} from './stats.js'
 
 const dir=root+'/supplement'
 fs.mkdirSync(dir,{recursive:true})
-const save=(name,data)=>fs.writeFileSync(dir+'/'+name+'.json',JSON.stringify(data,null,2)+'\n')
+const claude=process.argv.includes('--claude')
+assert(!(claude && process.argv.includes('--qwen')), 'Select one supplementary model')
+const label=claude?'Claude':'Qwen'
+const prefix=claude?'claude-':''
+const save=(name,data)=>fs.writeFileSync(dir+'/'+prefix+name+'.json',JSON.stringify(data,null,2)+'\n')
 const previous=JSON.parse(read(root+'/test/inventory.json'))
 const predictions=lines(root+'/test/predictions.jsonl')
 const protocol=fingerprint()
 assert.deepEqual(predictions.map(r=>r.artifact_id),ids('test'))
-const second=process.argv.includes('--qwen')
-const qwen=new Map(second?lines(dir+'/qwen.jsonl').map(r=>[r.key,r]):[])
+const second=claude||process.argv.includes('--qwen')
+const responses=new Map(second?lines(dir+'/'+label.toLowerCase()+'.jsonl').map(r=>[r.key,r]):[])
 const durations=[]
 const data=predictions.map((p,i)=>{
   const r=previous[i]
@@ -27,9 +31,9 @@ const data=predictions.map((p,i)=>{
   for(const [name,id] of Object.entries({Static:'B0',Apple:'B1',Hybrid:'B2'}))
     assert.deepEqual(outputs[name],r[id])
   if(second){
-    const other=qwen.get(p.key)
+    const other=responses.get(p.key)
     assert.equal(other.protocol,protocol)
-    for(const [name,method] of [['Qwen','AI'],['QwenHybrid','Hybrid']])
+    for(const [name,method] of [[label,'AI'],[label+'Hybrid','Hybrid']])
       outputs[name]=evidence({...other,staticResults:p.staticResults},method,source).findings
   }
   const start=performance.now()
@@ -37,7 +41,7 @@ const data=predictions.map((p,i)=>{
   durations.push(performance.now()-start)
   return {id:p.artifact_id,components:r.components,scenario:r.transformation,ambiguous:r.ambiguous,outputs}
 })
-if(second) assert.equal(qwen.size,new Set(predictions.map(x=>x.key)).size)
+if(second) assert.equal(responses.size,new Set(predictions.map(x=>x.key)).size)
 const results={}
 for(const method of Object.keys(data[0].outputs)){
   results[method]={exact:score(data,method),name:score(data,method,'name'),
@@ -71,12 +75,12 @@ for(const method of ['Hybrid','OnEmpty','OnNoExact','Cascade']){
 }
 const comparisons=[['Hybrid','Static'],['Hybrid','StaticRegex'],['Apple','RegexExcerpt'],
   ['Hybrid','Union'],['OnEmpty','Hybrid'],['StaticRegex','Static']]
-if(second) comparisons.push(['Qwen','Apple'],['QwenHybrid','Static'])
+if(second) comparisons.push([label,'Apple'],[label+'Hybrid','Static'])
 const contrasts=comparisons.map(pair=>contrast(data,...pair))
 const singles=contrast(data.filter(x=>x.components.length===1),'Hybrid','Static')
-const secondary=second?{calls:qwen.size,errors:[...qwen.values()].filter(r=>r.error).length,
-  inputTokens:[...qwen.values()].reduce((n,r)=>n+r.usage.prompt_tokens,0),
-  outputTokens:[...qwen.values()].reduce((n,r)=>n+r.usage.completion_tokens,0)}:null
+const secondary=second?{calls:responses.size,errors:[...responses.values()].filter(r=>r.error).length,
+  inputTokens:[...responses.values()].reduce((n,r)=>n+r.usage.prompt_tokens,0),
+  outputTokens:[...responses.values()].reduce((n,r)=>n+r.usage.completion_tokens,0)}:null
 save('decisions',data)
 save('comparisons',{protocol,results,costs,contrasts,singles,secondary,measured})
 console.table(Object.entries(results).map(([m,x])=>({m,...x.exact,name:x.name.f1,bundle:x.scenarios.E.tp})))
