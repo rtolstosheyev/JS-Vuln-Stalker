@@ -1,0 +1,17 @@
+[versions]
+springBoot = "4.2.1"
+jackson = "3.3.1"
+thymeleaf = "3.1.8.RELEASE"
+logback = "1.6.10"
+mockito = "5.25.0"
+jsoup = "1.24.1"
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
+
+[libraries]
+jackson-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson" }
+thymeleaf-spring = { module = "org.thymeleaf:thymeleaf-spring6", version.ref = "thymeleaf" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+mockito-bom = { module = "org.mockito:mockito-bom", version.ref = "mockito" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }

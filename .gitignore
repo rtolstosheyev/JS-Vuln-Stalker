@@ -35,3 +35,19 @@ out/
 
 ### VS Code ###
 .vscode/
+
+/benchmark/node_modules/
+/benchmark/out/
+/benchmark/cache/
+
+# Keep study outputs and manuscripts in private storage.
+/paper/
+/benchmark/v2/results/
+/benchmark/v2/results.md
+/benchmark/**/out/
+/benchmark/**/*.jsonl
+/benchmark/**/*.csv
+/benchmark/**/*.zip
+/benchmark/**/*.pdf
+/benchmark/**/*-summary.json
+/benchmark/**/*-evidence.json

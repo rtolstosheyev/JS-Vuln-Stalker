@@ -1,32 +1,29 @@
-<!--thymeleaf page with form with one input and scrap button that post to /scrap -->
-
 <!DOCTYPE html>
-<html
-        xmlns="http://www.w3.org/1999/xhtml"
-        xmlns:th="http://www.thymeleaf.org"
->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>Scraper</title>
+    <title>JavaScript fixture inventory</title>
 </head>
 <body>
-    <form action="/scraper" method="post">
-        <input type="text" name="url" placeholder="Enter URL to scrap">
-        <button type="submit">Scrap</button>
+    <h1>JavaScript fixture inventory</h1>
+    <form th:action="@{/scraper}" method="post">
+        <label>Dataset
+            <select name="url">
+                <option value="dev">Development</option>
+                <option value="test" th:selected="${split == 'test'}">Test</option>
+            </select>
+        </label>
+        <button type="submit">Read fixture</button>
     </form>
-
-    <table th:if="${not #lists.isEmpty(jsList)}">
-        <tr>
-            <th>Java Script Library</th>
-            <th>Version</th>
-            <th>Common Platform Enumeration</th>
-            <th>URL</th>
-        </tr>
+    <table th:if="${jsList != null}">
+        <caption th:text="|${#lists.size(jsList)} scripts|"></caption>
+        <thead><tr><th>Asset</th><th>Bytes</th><th>SHA-256</th></tr></thead>
+        <tbody>
         <tr th:each="js : ${jsList}">
-            <td th:text="${js.name}"></td>
-            <td th:text="${js.version}"></td>
-            <td th:text="${js.cves}"></td>
-            <td th:text="${js.url}"></td>
+            <td th:text="${js.filename}"></td>
+            <td th:text="${js.bytes}"></td>
+            <td th:text="${js.sha256}"></td>
         </tr>
+        </tbody>
     </table>
 </body>
 </html>

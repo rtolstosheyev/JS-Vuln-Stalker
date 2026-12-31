@@ -1,12 +1,10 @@
 package com.example.jsvulnstalker.utils.imp;
 
 import com.example.jsvulnstalker.utils.JSVersionExtractor;
-import org.springframework.stereotype.Service;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-@Service
 public class JSVersionExtractorImpl implements JSVersionExtractor {
     // Define common version patterns
     private static final String[] VERSION_PATTERNS = {

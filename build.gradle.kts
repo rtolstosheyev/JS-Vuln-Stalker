@@ -1,17 +1,13 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.3.1"
-    id("io.spring.dependency-management") version "1.1.5"
-    id("io.freefair.lombok") version "8.6"
+    alias(libs.plugins.spring.boot)
 }
 
 group = "com.example"
 version = "0.0.1-SNAPSHOT"
 
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+    toolchain.languageVersion = JavaLanguageVersion.of(27)
 }
 
 repositories {
@@ -19,26 +15,23 @@ repositories {
 }
 
 dependencies {
+    implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
-    implementation("org.springframework.boot:spring-boot-starter-web")
-    developmentOnly("org.springframework.boot:spring-boot-devtools")
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation(libs.jsoup)
+    implementation(platform(libs.jackson.bom))
+    constraints {
+        implementation(libs.thymeleaf.spring)
+        implementation(libs.logback.classic)
+    }
+
+    testImplementation(platform(libs.mockito.bom))
+
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-
-    implementation("org.zaproxy:zap-clientapi:1.14.0")
-
-
-    implementation("org.jsoup:jsoup:1.17.2")
-
-
-    compileOnly("org.projectlombok:lombok:1.18.34")
-    annotationProcessor("org.projectlombok:lombok:1.18.34")
-    testCompileOnly("org.projectlombok:lombok:1.18.34")
-    testAnnotationProcessor("org.projectlombok:lombok:1.18.34")
-
-
 }
 
-tasks.withType<Test> {
+tasks.test {
     useJUnitPlatform()
+    inputs.files(fileTree("benchmark/out") { include("site/**", "manifest.jsonl") }).withPropertyName("fixtureOutput")
 }

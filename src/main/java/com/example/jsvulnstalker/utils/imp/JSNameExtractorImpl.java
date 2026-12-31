@@ -1,11 +1,7 @@
 package com.example.jsvulnstalker.utils.imp;
 
 import com.example.jsvulnstalker.utils.JSNameExtractor;
-import org.springframework.stereotype.Service;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-@Service
 public class JSNameExtractorImpl implements JSNameExtractor {
 
     /**
